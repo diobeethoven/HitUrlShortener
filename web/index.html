@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Klyro — URL shortener</title>
+  <meta name="description" content="Klyro: a simple self-hosted URL shortener.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%23ff3b3b'/><path d='M10 8v16M10 16l9-8M13 13l7 11' stroke='%23fff' stroke-width='3.2' fill='none' stroke-linecap='square'/></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&display=swap">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <div class="shell">
+    <nav class="topbar">
+      <a href="/" class="brand"><span class="mark" aria-hidden="true">▌</span>klyro</a>
+      <div class="nav-links">
+        <a href="#links">links</a>
+        <a href="#api">api</a>
+        <span class="status" id="status"><i></i>online</span>
+      </div>
+    </nav>
+
+    <header class="hero">
+      <pre class="logo" aria-label="Klyro">
+██╗  ██╗██╗     ██╗   ██╗██████╗  ██████╗
+██║ ██╔╝██║     ╚██╗ ██╔╝██╔══██╗██╔═══██╗
+█████╔╝ ██║      ╚████╔╝ ██████╔╝██║   ██║
+██╔═██╗ ██║       ╚██╔╝  ██╔══██╗██║   ██║
+██║  ██╗███████╗   ██║   ██║  ██║╚██████╔╝
+╚═╝  ╚═╝╚══════╝   ╚═╝   ╚═╝  ╚═╝ ╚═════╝</pre>
+      <h1>Short links. <span class="accent">Zero friction.</span></h1>
+      <p class="lead">A URL shortener that runs on your own machine. One binary, no database, no Docker.</p>
+    </header>
+
+    <form id="form" class="panel" autocomplete="off">
+      <div class="panel-title"><span>~/klyro</span><span class="dim">shorten</span></div>
+      <label class="prompt" for="url">
+        <span class="caret">&gt;</span>
+        <input id="url" name="url" type="text" placeholder="paste a long url here…" required autofocus spellcheck="false">
+      </label>
+
+      <div class="opts">
+        <label class="opt">
+          <span class="opt-key">--alias</span>
+          <input id="alias" name="alias" type="text" placeholder="optional" pattern="[a-zA-Z0-9_\-]{3,32}" spellcheck="false"
+                 title="3-32 characters: letters, digits, - or _">
+        </label>
+        <label class="opt">
+          <span class="opt-key">--expires</span>
+          <select id="expires" name="expires">
+            <option value="0">never</option>
+            <option value="1">1h</option>
+            <option value="24">1d</option>
+            <option value="168">7d</option>
+            <option value="720">30d</option>
+          </select>
+        </label>
+        <button type="submit" class="btn-primary">shorten <kbd>↵</kbd></button>
+      </div>
+
+      <p id="error" class="msg error" hidden></p>
+
+      <div id="result" class="result" hidden>
+        <span class="ok">✓</span>
+        <a id="short" target="_blank" rel="noopener"></a>
+        <button type="button" id="copy" class="btn-ghost">copy</button>
+      </div>
+    </form>
+
+    <section id="links" class="panel">
+      <div class="panel-title">
+        <span>links <span class="dim" id="count"></span></span>
+        <button type="button" id="refresh" class="btn-ghost small">refresh</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>short</th><th>target</th><th class="num">clicks</th><th class="when">created</th><th></th></tr>
+          </thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+      <p id="empty" class="empty" hidden>// no links yet. create your first one above.</p>
+    </section>
+
+    <section id="api" class="panel">
+      <div class="panel-title"><span>api</span><span class="dim">curl</span></div>
+      <pre class="code"><span class="dim">$</span> curl -X POST <span id="origin">http://localhost:8080</span>/api/links \
+    -H <span class="str">"Content-Type: application/json"</span> \
+    -d <span class="str">'{"url":"https://example.com","alias":"demo"}'</span></pre>
+    </section>
+
+    <footer>
+      <span>klyro</span>
+      <span class="dim">self-hosted · go · json storage</span>
+    </footer>
+  </div>
+  <script src="/static/app.js"></script>
+</body>
+</html>
