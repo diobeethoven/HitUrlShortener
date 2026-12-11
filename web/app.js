@@ -1,11 +1,21 @@
 const $ = (id) => document.getElementById(id);
 
-async function api(method, path, body) {
+async function api(method, path, body, retried = false) {
+  const headers = body ? { "Content-Type": "application/json" } : {};
+  const token = sessionStorage.getItem("klyro-token");
+  if (token) headers.Authorization = `Bearer ${token}`;
   const res = await fetch(path, {
     method,
-    headers: body ? { "Content-Type": "application/json" } : {},
+    headers,
     body: body ? JSON.stringify(body) : undefined,
   });
+  if (res.status === 401 && !retried) {
+    const entered = prompt("API token");
+    if (entered) {
+      sessionStorage.setItem("klyro-token", entered.trim());
+      return api(method, path, body, true);
+    }
+  }
   if (res.status === 204) return null;
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);

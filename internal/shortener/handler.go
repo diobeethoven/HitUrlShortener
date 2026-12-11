@@ -2,6 +2,9 @@
 package shortener
 
 import (
+	"context"
+	"crypto/sha256"
+	"crypto/subtle"
 	"encoding/json"
 	"errors"
 	"io/fs"
@@ -10,22 +13,38 @@ import (
 	"strings"
 	"time"
 
+	"klyro/internal/metrics"
 	"klyro/internal/store"
 )
 
+// Store is what the HTTP layer needs from a storage backend.
+type Store interface {
+	Create(ctx context.Context, l store.Link) error
+	Get(ctx context.Context, code string) (store.Link, error)
+	IncrementClicks(ctx context.Context, code string) error
+	List(ctx context.Context, limit int) ([]store.Link, error)
+	Delete(ctx context.Context, code string) error
+	Ping(ctx context.Context) error
+}
+
 type Server struct {
-	store   *store.Store
+	store   Store
 	baseURL string // e.g. "http://localhost:8080"; empty = use the request Host
 	logger  *slog.Logger
 	now     func() time.Time
+
+	// Token protects the management API when non-empty.
+	Token   string
+	Metrics *metrics.Registry
 }
 
-func New(st *store.Store, baseURL string, logger *slog.Logger) *Server {
+func New(st Store, baseURL string, logger *slog.Logger) *Server {
 	return &Server{
 		store:   st,
 		baseURL: strings.TrimRight(baseURL, "/"),
 		logger:  logger,
 		now:     time.Now,
+		Metrics: metrics.New(),
 	}
 }
 
@@ -35,16 +54,44 @@ func (s *Server) Routes(webFS fs.FS) http.Handler {
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 	})
-	mux.HandleFunc("POST /api/links", s.handleCreate)
-	mux.HandleFunc("GET /api/links", s.handleList)
-	mux.HandleFunc("GET /api/links/{code}", s.handleGet)
-	mux.HandleFunc("DELETE /api/links/{code}", s.handleDelete)
+	mux.HandleFunc("GET /readyz", s.handleReady)
+	mux.HandleFunc("POST /api/links", s.requireToken(s.handleCreate))
+	mux.HandleFunc("GET /api/links", s.requireToken(s.handleList))
+	mux.HandleFunc("GET /api/links/{code}", s.requireToken(s.handleGet))
+	mux.HandleFunc("DELETE /api/links/{code}", s.requireToken(s.handleDelete))
 	mux.Handle("GET /static/", http.StripPrefix("/static/", http.FileServerFS(webFS)))
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
 		http.ServeFileFS(w, r, webFS, "index.html")
 	})
 	mux.HandleFunc("GET /{code}", s.handleRedirect)
 	return s.logRequests(mux)
+}
+
+func (s *Server) handleReady(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
+	defer cancel()
+	if err := s.store.Ping(ctx); err != nil {
+		s.logger.Warn("not ready", "err", err)
+		writeError(w, http.StatusServiceUnavailable, "storage unavailable")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"status": "ready"})
+}
+
+func (s *Server) requireToken(next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if s.Token != "" {
+			got, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+			// Compare digests so the check takes the same time for any length.
+			a, b := sha256.Sum256([]byte(got)), sha256.Sum256([]byte(s.Token))
+			if !ok || subtle.ConstantTimeCompare(a[:], b[:]) != 1 {
+				w.Header().Set("WWW-Authenticate", "Bearer")
+				writeError(w, http.StatusUnauthorized, "missing or invalid API token")
+				return
+			}
+		}
+		next(w, r)
+	}
 }
 
 type createRequest struct {
@@ -195,6 +242,11 @@ func (s *Server) logRequests(next http.Handler) http.Handler {
 		start := time.Now()
 		rec := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
 		next.ServeHTTP(rec, r)
+		route := r.Pattern // set by ServeMux; empty when nothing matched
+		if route == "" {
+			route = "unmatched"
+		}
+		s.Metrics.Observe(route, rec.status, time.Since(start))
 		s.logger.Info("request", "method", r.Method, "path", r.URL.Path,
 			"status", rec.status, "dur", time.Since(start).Round(time.Microsecond))
 	})

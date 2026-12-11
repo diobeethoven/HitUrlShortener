@@ -1,0 +1,11 @@
+[Interface]
+Address = {{ tunnel_admin | regex_replace('\.0/.*$', '.1') }}/24
+ListenPort = 51820
+PrivateKey = {{ wg_admin_private_key }}
+{% for peer in wg_admin_peers %}
+
+[Peer]
+# {{ peer.name }}
+PublicKey = {{ peer.public_key }}
+AllowedIPs = {{ peer.ip }}/32
+{% endfor %}

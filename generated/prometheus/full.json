@@ -1,0 +1,227 @@
+[
+  {
+    "labels": {
+      "host": "gw1",
+      "role": "node"
+    },
+    "targets": [
+      "10.10.50.2:9100"
+    ]
+  },
+  {
+    "labels": {
+      "host": "gw2",
+      "role": "node"
+    },
+    "targets": [
+      "10.10.50.3:9100"
+    ]
+  },
+  {
+    "labels": {
+      "host": "infra1",
+      "role": "node"
+    },
+    "targets": [
+      "10.10.10.10:9100"
+    ]
+  },
+  {
+    "labels": {
+      "host": "lb1",
+      "role": "node"
+    },
+    "targets": [
+      "10.10.30.11:9100"
+    ]
+  },
+  {
+    "labels": {
+      "host": "lb1",
+      "role": "haproxy"
+    },
+    "targets": [
+      "10.10.30.11:8405"
+    ]
+  },
+  {
+    "labels": {
+      "host": "lb2",
+      "role": "node"
+    },
+    "targets": [
+      "10.10.30.12:9100"
+    ]
+  },
+  {
+    "labels": {
+      "host": "lb2",
+      "role": "haproxy"
+    },
+    "targets": [
+      "10.10.30.12:8405"
+    ]
+  },
+  {
+    "labels": {
+      "host": "k3s1",
+      "role": "node"
+    },
+    "targets": [
+      "10.10.20.11:9100"
+    ]
+  },
+  {
+    "labels": {
+      "host": "k3s1",
+      "role": "klyro"
+    },
+    "targets": [
+      "10.10.20.11:30091"
+    ]
+  },
+  {
+    "labels": {
+      "host": "k3s2",
+      "role": "node"
+    },
+    "targets": [
+      "10.10.20.12:9100"
+    ]
+  },
+  {
+    "labels": {
+      "host": "k3s2",
+      "role": "klyro"
+    },
+    "targets": [
+      "10.10.20.12:30091"
+    ]
+  },
+  {
+    "labels": {
+      "host": "k3s3",
+      "role": "node"
+    },
+    "targets": [
+      "10.10.20.13:9100"
+    ]
+  },
+  {
+    "labels": {
+      "host": "k3s3",
+      "role": "klyro"
+    },
+    "targets": [
+      "10.10.20.13:30091"
+    ]
+  },
+  {
+    "labels": {
+      "host": "worker1",
+      "role": "node"
+    },
+    "targets": [
+      "10.10.20.21:9100"
+    ]
+  },
+  {
+    "labels": {
+      "host": "worker1",
+      "role": "klyro"
+    },
+    "targets": [
+      "10.10.20.21:30091"
+    ]
+  },
+  {
+    "labels": {
+      "host": "worker2",
+      "role": "node"
+    },
+    "targets": [
+      "10.10.20.22:9100"
+    ]
+  },
+  {
+    "labels": {
+      "host": "worker2",
+      "role": "klyro"
+    },
+    "targets": [
+      "10.10.20.22:30091"
+    ]
+  },
+  {
+    "labels": {
+      "host": "db1",
+      "role": "node"
+    },
+    "targets": [
+      "10.10.40.11:9100"
+    ]
+  },
+  {
+    "labels": {
+      "host": "db1",
+      "role": "patroni"
+    },
+    "targets": [
+      "10.10.40.11:8008"
+    ]
+  },
+  {
+    "labels": {
+      "host": "db2",
+      "role": "node"
+    },
+    "targets": [
+      "10.10.40.12:9100"
+    ]
+  },
+  {
+    "labels": {
+      "host": "db2",
+      "role": "patroni"
+    },
+    "targets": [
+      "10.10.40.12:8008"
+    ]
+  },
+  {
+    "labels": {
+      "host": "db3",
+      "role": "node"
+    },
+    "targets": [
+      "10.10.40.13:9100"
+    ]
+  },
+  {
+    "labels": {
+      "host": "db3",
+      "role": "patroni"
+    },
+    "targets": [
+      "10.10.40.13:8008"
+    ]
+  },
+  {
+    "labels": {
+      "host": "mon1",
+      "role": "node"
+    },
+    "targets": [
+      "10.10.50.10:9100"
+    ]
+  },
+  {
+    "labels": {
+      "host": "siem1",
+      "role": "node"
+    },
+    "targets": [
+      "10.10.50.20:9100"
+    ]
+  }
+]

@@ -1,0 +1,6 @@
+# Alerts are visible in the UI. Add a webhook, e-mail or chat receiver here.
+route:
+  receiver: default
+  group_by: [alertname]
+receivers:
+  - name: default

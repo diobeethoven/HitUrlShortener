@@ -1,0 +1,18 @@
+{% if site == 'hq' %}
+[Match]
+Name=trunk0
+
+[Network]
+LinkLocalAddressing=no
+{% for n in networks if n.site == 'hq' %}
+VLAN={{ n.iface }}
+{% endfor %}
+{% else %}
+{% set lan = networks | selectattr('site', 'equalto', 'branch') | first %}
+[Match]
+Name=lan0
+
+[Network]
+Address={{ lan.gateway }}/{{ lan.prefix }}
+ConfigureWithoutCarrier=yes
+{% endif %}

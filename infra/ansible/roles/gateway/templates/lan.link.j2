@@ -1,0 +1,6 @@
+[Match]
+MACAddress={{ lan_mac }}
+Type=ether
+
+[Link]
+Name={{ 'trunk0' if site == 'hq' else 'lan0' }}

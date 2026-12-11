@@ -1,0 +1,10 @@
+[
+  {
+    "labels": {
+      "role": "edge"
+    },
+    "targets": [
+      "https://10.10.30.100/healthz"
+    ]
+  }
+]

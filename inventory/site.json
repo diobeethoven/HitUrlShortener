@@ -1,0 +1,70 @@
+{
+  "domain": "benteng.internal",
+  "wan": {
+    "cidr": "192.168.100.0/24",
+    "gateway": "192.168.100.1",
+    "controller": "192.168.100.2",
+    "hq_vip": "192.168.100.10"
+  },
+  "tunnels": { "admin": "10.99.0.0/24", "s2s": "10.99.1.0/30" },
+  "asn": { "hq": 65010, "branch": 65020 },
+  "networks": [
+    { "name": "mgmt",   "site": "hq",     "vlan": 10,  "cidr": "10.10.10.0/24" },
+    { "name": "app",    "site": "hq",     "vlan": 20,  "cidr": "10.10.20.0/24" },
+    { "name": "dmz",    "site": "hq",     "vlan": 30,  "cidr": "10.10.30.0/24" },
+    { "name": "data",   "site": "hq",     "vlan": 40,  "cidr": "10.10.40.0/24" },
+    { "name": "secops", "site": "hq",     "vlan": 50,  "cidr": "10.10.50.0/24" },
+    { "name": "users",  "site": "hq",     "vlan": 60,  "cidr": "10.10.60.0/24" },
+    { "name": "branch", "site": "branch", "vlan": 110, "cidr": "10.20.10.0/24" }
+  ],
+  "vips": {
+    "edge":    { "network": "dmz", "ip": "10.10.30.100" },
+    "k8s_api": { "network": "app", "ip": "10.10.20.100" }
+  },
+  "hosts": [
+    { "name": "gw1",     "group": "gateway",      "site": "hq",     "wan_ip": "192.168.100.11", "offset": 2, "cores": 2, "memory": 2048, "disk": 16, "profiles": ["lite", "full"] },
+    { "name": "gw2",     "group": "gateway",      "site": "hq",     "wan_ip": "192.168.100.12", "offset": 3, "cores": 2, "memory": 2048, "disk": 16, "profiles": ["full"] },
+    { "name": "brgw1",   "group": "gateway",      "site": "branch", "wan_ip": "192.168.100.20", "offset": 1, "cores": 1, "memory": 768,  "disk": 10, "profiles": ["lite", "full"] },
+
+    { "name": "infra1",  "group": "infra",        "network": "mgmt",   "ip": "10.10.10.10", "cores": 1, "memory": 1024, "disk": 60, "profiles": ["lite", "full"] },
+    { "name": "lb1",     "group": "loadbalancer", "network": "dmz",    "ip": "10.10.30.11", "cores": 1, "memory": 768,  "disk": 10, "profiles": ["lite", "full"] },
+    { "name": "lb2",     "group": "loadbalancer", "network": "dmz",    "ip": "10.10.30.12", "cores": 1, "memory": 768,  "disk": 10, "profiles": ["full"] },
+    { "name": "k3s1",    "group": "k3s_server",   "network": "app",    "ip": "10.10.20.11", "cores": 2, "memory": 4096, "disk": 32, "profiles": ["lite", "full"] },
+    { "name": "k3s2",    "group": "k3s_server",   "network": "app",    "ip": "10.10.20.12", "cores": 2, "memory": 3072, "disk": 32, "profiles": ["full"] },
+    { "name": "k3s3",    "group": "k3s_server",   "network": "app",    "ip": "10.10.20.13", "cores": 2, "memory": 3072, "disk": 32, "profiles": ["full"] },
+    { "name": "worker1", "group": "k3s_agent",    "network": "app",    "ip": "10.10.20.21", "cores": 2, "memory": 3072, "disk": 40, "profiles": ["full"] },
+    { "name": "worker2", "group": "k3s_agent",    "network": "app",    "ip": "10.10.20.22", "cores": 2, "memory": 3072, "disk": 40, "profiles": ["full"] },
+    { "name": "db1",     "group": "postgres",     "network": "data",   "ip": "10.10.40.11", "cores": 2, "memory": 2048, "disk": 40, "profiles": ["lite", "full"] },
+    { "name": "db2",     "group": "postgres",     "network": "data",   "ip": "10.10.40.12", "cores": 2, "memory": 2048, "disk": 40, "profiles": ["full"] },
+    { "name": "db3",     "group": "postgres",     "network": "data",   "ip": "10.10.40.13", "cores": 2, "memory": 2048, "disk": 40, "profiles": ["full"] },
+    { "name": "mon1",    "group": "monitoring",   "network": "secops", "ip": "10.10.50.10", "cores": 2, "memory": 4096, "disk": 60, "profiles": ["lite", "full"] },
+    { "name": "siem1",   "group": "siem",         "network": "secops", "ip": "10.10.50.20", "cores": 4, "memory": 8192, "disk": 80, "profiles": ["full"] },
+    { "name": "client1", "group": "client",       "network": "branch", "ip": "10.20.10.50", "cores": 1, "memory": 768,  "disk": 10, "profiles": ["lite", "full"] }
+  ],
+  "flows": [
+    { "from": "admin",    "to": ["internal", "branch"], "ports": ["22/tcp"],                          "why": "administration over VPN only" },
+    { "from": "admin",    "to": ["secops"],             "ports": ["443/tcp", "3000/tcp", "9090/tcp"], "why": "Grafana, Prometheus, Wazuh UI" },
+    { "from": "admin",    "to": ["k8s_api"],            "ports": ["6443/tcp"],                        "why": "kubectl" },
+    { "from": "admin",    "to": ["edge"],               "ports": ["443/tcp"],                         "why": "use and test the service" },
+    { "from": "mgmt",     "to": ["internal"],           "ports": ["22/tcp"],                          "why": "automation from the management network" },
+    { "from": "internal", "to": ["infra1"],             "ports": ["53/udp", "53/tcp", "123/udp"],     "why": "DNS and time" },
+    { "from": "branch",   "to": ["infra1"],             "ports": ["53/udp", "53/tcp", "123/udp"],     "why": "DNS and time" },
+    { "from": "internal", "to": ["wan"],                "ports": ["80/tcp", "443/tcp"],               "why": "package and image downloads" },
+    { "from": "mgmt",     "to": ["wan"],                "ports": ["53/udp", "53/tcp", "123/udp"],     "why": "upstream DNS and NTP" },
+    { "from": "wan",      "to": ["edge"],               "ports": ["80/tcp", "443/tcp"],               "why": "public service" },
+    { "from": "users",    "to": ["edge"],               "ports": ["80/tcp", "443/tcp"],               "why": "public service" },
+    { "from": "branch",   "to": ["edge"],               "ports": ["80/tcp", "443/tcp"],               "why": "public service" },
+    { "from": "secops",   "to": ["edge"],               "ports": ["443/tcp"],                         "why": "blackbox probe of the public service" },
+    { "from": "dmz",           "to": ["app"],                "ports": ["30080/tcp"],                       "why": "load balancer to ingress" },
+    { "from": "app",      "to": ["data"],               "ports": ["5432/tcp"],                        "why": "application to database" },
+    { "from": "secops",   "to": ["internal"],           "ports": ["9100/tcp"],                        "why": "node metrics" },
+    { "from": "secops",   "to": ["data"],               "ports": ["8008/tcp"],                        "why": "Patroni metrics" },
+    { "from": "secops",   "to": ["dmz"],                "ports": ["8405/tcp"],                        "why": "HAProxy metrics" },
+    { "from": "secops",   "to": ["app"],                "ports": ["30091/tcp"],                       "why": "Klyro metrics" },
+    { "from": "internal", "to": ["mon1"],               "ports": ["3100/tcp"],                        "why": "log shipping to Loki" },
+    { "from": "branch",   "to": ["mon1"],               "ports": ["3100/tcp"],                        "why": "log shipping from the branch" },
+    { "from": "internal", "to": ["siem1"],              "ports": ["1514/tcp", "1515/tcp"],            "why": "Wazuh agents" },
+    { "from": "branch",   "to": ["siem1"],              "ports": ["1514/tcp", "1515/tcp"],            "why": "Wazuh agents in the branch" },
+    { "from": "data",         "to": ["infra1"],             "ports": ["8000/tcp"],                        "why": "backups to the restic server" }
+  ]
+}

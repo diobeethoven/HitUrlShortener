@@ -1,0 +1,15 @@
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata: { name: require-non-root }
+spec:
+  rules:
+    - name: non-root-and-no-privilege
+      match: { any: [{ resources: { kinds: [Pod], namespaces: [klyro] } }] }
+      validate:
+        failureAction: Enforce
+        message: "Pods must run as non-root without privilege escalation."
+        pattern:
+          spec:
+            securityContext: { runAsNonRoot: true }
+            containers:
+              - securityContext: { allowPrivilegeEscalation: false }

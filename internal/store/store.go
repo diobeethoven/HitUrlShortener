@@ -1,5 +1,5 @@
-// Package store keeps links in memory and persists them to a single JSON file.
-// No external dependencies: Go standard library only.
+// Package store holds links, either in a single JSON file (Store) or in
+// PostgreSQL (Postgres).
 package store
 
 import (
@@ -75,6 +75,9 @@ func Open(path string) (*Store, error) {
 	}
 	return s, nil
 }
+
+// Ping reports whether the store is usable; the file store always is.
+func (s *Store) Ping(context.Context) error { return nil }
 
 func (s *Store) Close() error {
 	s.mu.Lock()

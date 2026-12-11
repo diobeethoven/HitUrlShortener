@@ -1,0 +1,14 @@
+---
+- name: Download the Wazuh installer
+  ansible.builtin.get_url:
+    url: "https://packages.wazuh.com/{{ wazuh_version }}/wazuh-install.sh"
+    dest: /root/wazuh-install.sh
+    mode: "0700"
+
+# All-in-one: manager, indexer and dashboard. Generated passwords are stored in
+# /root/wazuh-install-files.tar on siem1.
+- name: Install Wazuh
+  ansible.builtin.command:
+    cmd: /root/wazuh-install.sh -a
+    chdir: /root
+    creates: /var/ossec/bin/wazuh-control

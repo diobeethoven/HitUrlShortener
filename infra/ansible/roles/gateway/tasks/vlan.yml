@@ -1,0 +1,31 @@
+---
+- name: "VLAN device {{ net.iface }}"
+  ansible.builtin.copy:
+    dest: "/etc/systemd/network/15-{{ net.iface }}.netdev"
+    mode: "0644"
+    content: |
+      [NetDev]
+      Name={{ net.iface }}
+      Kind=vlan
+
+      [VLAN]
+      Id={{ net.vlan }}
+  register: vlan_dev
+
+- name: "VLAN address {{ net.iface }}"
+  ansible.builtin.copy:
+    dest: "/etc/systemd/network/25-{{ net.iface }}.network"
+    mode: "0644"
+    content: |
+      [Match]
+      Name={{ net.iface }}
+
+      [Network]
+      Address={{ net.gateway | regex_replace('\.1$', '.' ~ gateway_offset) }}/{{ net.prefix }}
+      ConfigureWithoutCarrier=yes
+  register: vlan_addr
+
+- name: "Record change for {{ net.iface }}"
+  ansible.builtin.set_fact:
+    network_files: { changed: true }
+  when: vlan_dev is changed or vlan_addr is changed

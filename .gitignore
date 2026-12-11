@@ -2,3 +2,11 @@
 /bin/
 *.exe
 /data/
+
+# Benteng: secrets, state and test output
+infra/ansible/group_vars/all/vault.yml
+infra/ansible/pki/
+infra/terraform/.terraform/
+infra/terraform/*.tfstate*
+infra/terraform/*.tfvars
+tests/network/lab.json

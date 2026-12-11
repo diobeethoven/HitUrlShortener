@@ -1,0 +1,41 @@
+scope: benteng
+name: {{ inventory_hostname }}
+
+restapi:
+  listen: {{ ansible_host }}:8008
+  connect_address: {{ ansible_host }}:8008
+
+etcd3:
+  hosts:
+{% for h in groups['postgres'] %}
+    - {{ hostvars[h].ansible_host }}:2379
+{% endfor %}
+
+bootstrap:
+  dcs:
+    ttl: 30
+    loop_wait: 10
+    retry_timeout: 10
+    maximum_lag_on_failover: 1048576
+    postgresql:
+      use_pg_rewind: true
+      parameters:
+        password_encryption: scram-sha-256
+  initdb:
+    - encoding: UTF8
+    - data-checksums
+  post_bootstrap: /usr/local/bin/benteng-post-bootstrap
+
+postgresql:
+  listen: {{ ansible_host }},127.0.0.1:5432
+  connect_address: {{ ansible_host }}:5432
+  data_dir: /var/lib/postgresql/{{ pg_version }}/patroni
+  bin_dir: /usr/lib/postgresql/{{ pg_version }}/bin
+  authentication:
+    superuser: { username: postgres, password: "{{ db_super_password }}" }
+    replication: { username: replicator, password: "{{ db_replication_password }}" }
+  pg_hba:
+    - local all all peer
+    - host klyro klyro {{ (networks | selectattr('name', 'equalto', 'app') | first).cidr }} scram-sha-256
+    - host replication replicator {{ (networks | selectattr('name', 'equalto', 'data') | first).cidr }} scram-sha-256
+    - host all postgres {{ (networks | selectattr('name', 'equalto', 'data') | first).cidr }} scram-sha-256

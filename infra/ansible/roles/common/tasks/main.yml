@@ -1,0 +1,75 @@
+---
+- name: Install base packages
+  ansible.builtin.apt:
+    name: [chrony, prometheus-node-exporter, unattended-upgrades, curl, ca-certificates, gpg]
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Create SSH admin group
+  ansible.builtin.group: { name: ssh-admins }
+
+- name: Allow the ops user to log in
+  ansible.builtin.user: { name: ops, groups: ssh-admins, append: true }
+
+- name: Harden sshd
+  ansible.builtin.copy:
+    dest: /etc/ssh/sshd_config.d/10-benteng.conf
+    mode: "0644"
+    content: |
+      PermitRootLogin no
+      PasswordAuthentication no
+      KbdInteractiveAuthentication no
+      AllowGroups ssh-admins
+      MaxAuthTries 3
+      X11Forwarding no
+  notify: Restart ssh
+
+- name: Kernel hardening
+  ansible.posix.sysctl:
+    name: "{{ item.key }}"
+    value: "{{ item.value }}"
+    sysctl_file: /etc/sysctl.d/90-benteng.conf
+  loop: "{{ settings | dict2items }}"
+  vars:
+    settings:
+      net.ipv4.conf.all.accept_redirects: "0"
+      net.ipv4.conf.all.send_redirects: "0"
+      net.ipv4.conf.all.accept_source_route: "0"
+      net.ipv4.tcp_syncookies: "1"
+      kernel.kptr_restrict: "2"
+
+- name: Use the internal time server
+  ansible.builtin.copy:
+    dest: /etc/chrony/sources.d/benteng.sources
+    mode: "0644"
+    content: "server {{ dns_server }} iburst\n"
+  when: "'infra' not in group_names and 'gateway' not in group_names"
+  notify: Restart chrony
+
+- name: Add Grafana repository key
+  ansible.builtin.get_url:
+    url: https://apt.grafana.com/gpg.key
+    dest: /usr/share/keyrings/grafana.asc
+    mode: "0644"
+
+- name: Add Grafana repository
+  ansible.builtin.apt_repository:
+    repo: deb [signed-by=/usr/share/keyrings/grafana.asc] https://apt.grafana.com stable main
+    filename: grafana
+
+- name: Install Alloy log shipper
+  ansible.builtin.apt: { name: alloy, update_cache: true }
+
+- name: Let Alloy read the journal
+  ansible.builtin.user: { name: alloy, groups: systemd-journal, append: true }
+
+- name: Ship the journal to Loki
+  ansible.builtin.template:
+    src: config.alloy.j2
+    dest: /etc/alloy/config.alloy
+    mode: "0644"
+  notify: Restart alloy
+
+- name: Enable services
+  ansible.builtin.systemd_service: { name: "{{ item }}", enabled: true, state: started }
+  loop: [chrony, prometheus-node-exporter, alloy]

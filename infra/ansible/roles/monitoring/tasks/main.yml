@@ -1,0 +1,32 @@
+---
+- name: Install the container runtime
+  ansible.builtin.apt: { name: [docker.io, docker-compose], update_cache: true }
+
+- name: Copy the observability stack
+  ansible.builtin.copy: { src: "{{ repo_root }}/observability/", dest: /opt/observability/, mode: preserve }
+
+- name: Install scrape targets generated from the inventory
+  ansible.builtin.copy:
+    src: "{{ repo_root }}/generated/prometheus/{{ profile }}.json"
+    dest: /opt/observability/prometheus/targets/benteng.json
+    mode: "0644"
+
+- name: Install the probe target
+  ansible.builtin.copy:
+    src: "{{ repo_root }}/generated/prometheus/probe.json"
+    dest: /opt/observability/prometheus/targets/probe.json
+    mode: "0644"
+
+- name: Set the Grafana password
+  ansible.builtin.copy:
+    dest: /opt/observability/.env
+    mode: "0600"
+    content: "GRAFANA_ADMIN_PASSWORD={{ grafana_admin_password }}\n"
+  no_log: true
+
+- name: Start the stack
+  ansible.builtin.command:
+    cmd: docker compose up -d
+    chdir: /opt/observability
+  register: up
+  changed_when: "'Started' in up.stderr or 'Created' in up.stderr"

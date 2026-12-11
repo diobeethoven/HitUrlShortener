@@ -1,0 +1,18 @@
+{% set base = tunnel_s2s | regex_replace('\.0/.*$', '') %}
+[Interface]
+Address = {{ base }}.{{ 1 if site == 'hq' else 2 }}/30
+ListenPort = 51821
+PrivateKey = {{ wg_s2s_hq_private_key if site == 'hq' else wg_s2s_branch_private_key }}
+# Routes are learned over BGP, not installed by wg-quick.
+Table = off
+
+[Peer]
+{% if site == 'hq' %}
+PublicKey = {{ wg_s2s_branch_public_key }}
+AllowedIPs = {{ base }}.2/32, {{ networks | selectattr('site', 'equalto', 'branch') | map(attribute='cidr') | join(', ') }}
+{% else %}
+PublicKey = {{ wg_s2s_hq_public_key }}
+Endpoint = {{ vips.wan }}:51821
+PersistentKeepalive = 25
+AllowedIPs = {{ base }}.1/32, {{ tunnel_admin }}, {{ networks | selectattr('site', 'equalto', 'hq') | map(attribute='cidr') | join(', ') }}
+{% endif %}

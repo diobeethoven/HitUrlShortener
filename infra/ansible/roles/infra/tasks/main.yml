@@ -1,0 +1,54 @@
+---
+- name: Install DNS server and container runtime
+  ansible.builtin.apt:
+    name: [unbound, docker.io, apache2-utils]
+    update_cache: true
+
+- name: Install the generated zone
+  ansible.builtin.copy:
+    src: "{{ repo_root }}/generated/dns/zone.conf"
+    dest: /etc/unbound/unbound.conf.d/benteng-zone.conf
+    mode: "0644"
+  notify: Restart unbound
+
+- name: Serve and forward DNS for internal networks
+  ansible.builtin.copy:
+    dest: /etc/unbound/unbound.conf.d/benteng-server.conf
+    mode: "0644"
+    content: |
+      server:
+        interface: 0.0.0.0
+        access-control: 10.0.0.0/8 allow
+      forward-zone:
+        name: "."
+        forward-addr: 1.1.1.1
+        forward-addr: 9.9.9.9
+  notify: Restart unbound
+
+- name: Serve time to internal networks
+  ansible.builtin.copy:
+    dest: /etc/chrony/conf.d/benteng-server.conf
+    mode: "0644"
+    content: "allow 10.0.0.0/8\n"
+  notify: Restart chrony
+
+- name: Create backup repository directory
+  ansible.builtin.file: { path: /srv/restic, state: directory, mode: "0700" }
+
+- name: Create backup server credentials
+  ansible.builtin.command:
+    cmd: htpasswd -iBc /srv/restic/.htpasswd backup
+    stdin: "{{ backup_http_password }}"
+    creates: /srv/restic/.htpasswd
+  no_log: true
+
+# Append-only: a compromised database host cannot delete its old backups.
+- name: Run the restic REST server
+  ansible.builtin.command:
+    cmd: >-
+      docker run -d --name rest-server --restart unless-stopped
+      -p 8000:8000 -v /srv/restic:/data
+      -e OPTIONS=--append-only {{ rest_server_image }}
+  register: rest
+  changed_when: rest.rc == 0
+  failed_when: rest.rc != 0 and 'already in use' not in rest.stderr

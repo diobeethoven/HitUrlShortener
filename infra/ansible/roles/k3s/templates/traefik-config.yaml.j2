@@ -1,0 +1,11 @@
+# Expose the bundled Traefik on a fixed NodePort for the external HAProxy pair.
+apiVersion: helm.cattle.io/v1
+kind: HelmChartConfig
+metadata: { name: traefik, namespace: kube-system }
+spec:
+  valuesContent: |-
+    service:
+      type: NodePort
+    ports:
+      web:
+        nodePort: 30080

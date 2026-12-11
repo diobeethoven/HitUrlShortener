@@ -1,0 +1,16 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: klyro }
+spec:
+  podSelector: { matchLabels: { app: klyro } }
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: kube-system } } }]
+      ports: [{ port: 8080 }]
+    # Metrics: the gateway firewall already limits this to the monitoring VLAN.
+    - ports: [{ port: 9091 }]
+  egress:
+    - to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: kube-system } } }]
+      ports: [{ port: 53, protocol: UDP }, { port: 53, protocol: TCP }]
+    - to: [{ ipBlock: { cidr: 10.10.40.0/24 } }]
+      ports: [{ port: 5432 }]

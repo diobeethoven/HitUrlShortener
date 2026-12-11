@@ -1,0 +1,4 @@
+profile        = "lite"
+node_name      = "pve"
+ssh_public_key = "ssh-ed25519 AAAA... you@workstation"
+insecure_tls   = true

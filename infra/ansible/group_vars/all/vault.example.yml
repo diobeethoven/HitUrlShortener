@@ -1,0 +1,22 @@
+---
+# cp vault.example.yml vault.yml, replace every value, then:
+#   ansible-vault encrypt group_vars/all/vault.yml
+# WireGuard keys: wg genkey | tee private | wg pubkey > public
+k3s_token: change-me-long-random
+klyro_api_token: change-me-long-random
+db_app_password: change-me-letters-and-digits
+db_super_password: change-me-letters-and-digits
+db_replication_password: change-me-letters-and-digits
+restic_password: change-me
+backup_http_password: change-me-letters-and-digits
+grafana_admin_password: change-me
+vrrp_password: chgme123
+wg_admin_private_key: REPLACE
+wg_s2s_hq_private_key: REPLACE
+wg_s2s_hq_public_key: REPLACE
+wg_s2s_branch_private_key: REPLACE
+wg_s2s_branch_public_key: REPLACE
+wg_admin_peers:
+  - name: laptop
+    public_key: REPLACE
+    ip: 10.99.0.2

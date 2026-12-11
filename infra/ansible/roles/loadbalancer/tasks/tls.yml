@@ -1,0 +1,53 @@
+---
+- name: Prepare certificates on the control node
+  delegate_to: localhost
+  become: false
+  run_once: true
+  vars:
+    pki: "{{ repo_root }}/infra/ansible/pki"
+  block:
+    - name: PKI directory
+      ansible.builtin.file: { path: "{{ pki }}", state: directory, mode: "0700" }
+    - name: Private keys
+      community.crypto.openssl_privatekey: { path: "{{ pki }}/{{ item }}.key" }
+      loop: [ca, edge]
+    - name: CA request
+      community.crypto.openssl_csr_pipe:
+        privatekey_path: "{{ pki }}/ca.key"
+        common_name: Benteng Internal CA
+        basic_constraints: ["CA:TRUE"]
+        basic_constraints_critical: true
+        key_usage: [keyCertSign, cRLSign]
+        key_usage_critical: true
+      register: ca_csr
+    - name: CA certificate
+      community.crypto.x509_certificate:
+        path: "{{ pki }}/ca.crt"
+        csr_content: "{{ ca_csr.csr }}"
+        privatekey_path: "{{ pki }}/ca.key"
+        provider: selfsigned
+    - name: Edge request
+      community.crypto.openssl_csr_pipe:
+        privatekey_path: "{{ pki }}/edge.key"
+        common_name: "go.{{ domain }}"
+        subject_alt_name: ["DNS:go.{{ domain }}"]
+        extended_key_usage: [serverAuth]
+      register: edge_csr
+    - name: Edge certificate
+      community.crypto.x509_certificate:
+        path: "{{ pki }}/edge.crt"
+        csr_content: "{{ edge_csr.csr }}"
+        ownca_path: "{{ pki }}/ca.crt"
+        ownca_privatekey_path: "{{ pki }}/ca.key"
+        ownca_not_after: +90d
+        provider: ownca
+
+- name: Install certificate and key
+  ansible.builtin.copy:
+    dest: /etc/haproxy/edge.pem
+    mode: "0600"
+    content: |
+      {{ lookup('ansible.builtin.file', repo_root ~ '/infra/ansible/pki/edge.crt') }}
+      {{ lookup('ansible.builtin.file', repo_root ~ '/infra/ansible/pki/edge.key') }}
+  no_log: true
+  notify: Reload haproxy

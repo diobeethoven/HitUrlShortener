@@ -1,0 +1,30 @@
+global_defs {
+  router_id {{ inventory_hostname }}
+  enable_script_security
+  script_user root
+}
+
+vrrp_script haproxy_alive {
+  script "/usr/bin/systemctl is-active --quiet haproxy"
+  interval 2
+  fall 2
+  rise 2
+}
+
+vrrp_instance EDGE {
+  interface eth0
+  virtual_router_id 100
+  state BACKUP
+  priority {{ 150 - groups['loadbalancer'].index(inventory_hostname) * 10 }}
+  advert_int 1
+  authentication {
+    auth_type PASS
+    auth_pass {{ vrrp_password }}
+  }
+  virtual_ipaddress {
+    {{ vips.edge }}/24
+  }
+  track_script {
+    haproxy_alive
+  }
+}

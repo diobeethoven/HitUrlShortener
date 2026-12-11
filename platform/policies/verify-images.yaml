@@ -1,0 +1,18 @@
+# Only images built and signed by this repository's release workflow may run.
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata: { name: verify-klyro-signature }
+spec:
+  webhookConfiguration: { timeoutSeconds: 30 }
+  rules:
+    - name: cosign-keyless
+      match: { any: [{ resources: { kinds: [Pod], namespaces: [klyro] } }] }
+      verifyImages:
+        - imageReferences: ["ghcr.io/diobeethoven/urlshortener*"]
+          failureAction: Enforce
+          attestors:
+            - entries:
+                - keyless:
+                    issuer: https://token.actions.githubusercontent.com
+                    subject: "https://github.com/diobeethoven/urlshortener/.github/workflows/release.yml@refs/tags/v*"
+                    rekor: { url: "https://rekor.sigstore.dev" }

@@ -1,0 +1,9 @@
+---
+# Settings that are not part of the network inventory.
+k3s_version: v1.33.5+k3s1
+kube_vip_version: v1.0.1
+argocd_version: v3.1.8
+wazuh_version: "4.12"
+rest_server_image: restic/rest-server:0.14.0
+repo_url: https://github.com/diobeethoven/urlshortener.git
+repo_root: "{{ playbook_dir }}/../.."

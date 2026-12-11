@@ -1,0 +1,225 @@
+{
+  "all": {
+    "children": {
+      "client": {
+        "hosts": {
+          "client1": {
+            "ansible_host": "10.20.10.50",
+            "ansible_ssh_common_args": "-o ProxyJump=ops@192.168.100.20",
+            "network": "branch",
+            "site": "branch"
+          }
+        }
+      },
+      "gateway": {
+        "hosts": {
+          "brgw1": {
+            "ansible_host": "192.168.100.20",
+            "gateway_offset": 1,
+            "site": "branch"
+          },
+          "gw1": {
+            "ansible_host": "192.168.100.11",
+            "gateway_offset": 2,
+            "site": "hq"
+          },
+          "gw2": {
+            "ansible_host": "192.168.100.12",
+            "gateway_offset": 3,
+            "site": "hq"
+          }
+        }
+      },
+      "infra": {
+        "hosts": {
+          "infra1": {
+            "ansible_host": "10.10.10.10",
+            "ansible_ssh_common_args": "-o ProxyJump=ops@192.168.100.11",
+            "network": "mgmt",
+            "site": "hq"
+          }
+        }
+      },
+      "k3s_agent": {
+        "hosts": {
+          "worker1": {
+            "ansible_host": "10.10.20.21",
+            "ansible_ssh_common_args": "-o ProxyJump=ops@192.168.100.11",
+            "network": "app",
+            "site": "hq"
+          },
+          "worker2": {
+            "ansible_host": "10.10.20.22",
+            "ansible_ssh_common_args": "-o ProxyJump=ops@192.168.100.11",
+            "network": "app",
+            "site": "hq"
+          }
+        }
+      },
+      "k3s_server": {
+        "hosts": {
+          "k3s1": {
+            "ansible_host": "10.10.20.11",
+            "ansible_ssh_common_args": "-o ProxyJump=ops@192.168.100.11",
+            "network": "app",
+            "site": "hq"
+          },
+          "k3s2": {
+            "ansible_host": "10.10.20.12",
+            "ansible_ssh_common_args": "-o ProxyJump=ops@192.168.100.11",
+            "network": "app",
+            "site": "hq"
+          },
+          "k3s3": {
+            "ansible_host": "10.10.20.13",
+            "ansible_ssh_common_args": "-o ProxyJump=ops@192.168.100.11",
+            "network": "app",
+            "site": "hq"
+          }
+        }
+      },
+      "loadbalancer": {
+        "hosts": {
+          "lb1": {
+            "ansible_host": "10.10.30.11",
+            "ansible_ssh_common_args": "-o ProxyJump=ops@192.168.100.11",
+            "network": "dmz",
+            "site": "hq"
+          },
+          "lb2": {
+            "ansible_host": "10.10.30.12",
+            "ansible_ssh_common_args": "-o ProxyJump=ops@192.168.100.11",
+            "network": "dmz",
+            "site": "hq"
+          }
+        }
+      },
+      "monitoring": {
+        "hosts": {
+          "mon1": {
+            "ansible_host": "10.10.50.10",
+            "ansible_ssh_common_args": "-o ProxyJump=ops@192.168.100.11",
+            "network": "secops",
+            "site": "hq"
+          }
+        }
+      },
+      "postgres": {
+        "hosts": {
+          "db1": {
+            "ansible_host": "10.10.40.11",
+            "ansible_ssh_common_args": "-o ProxyJump=ops@192.168.100.11",
+            "network": "data",
+            "site": "hq"
+          },
+          "db2": {
+            "ansible_host": "10.10.40.12",
+            "ansible_ssh_common_args": "-o ProxyJump=ops@192.168.100.11",
+            "network": "data",
+            "site": "hq"
+          },
+          "db3": {
+            "ansible_host": "10.10.40.13",
+            "ansible_ssh_common_args": "-o ProxyJump=ops@192.168.100.11",
+            "network": "data",
+            "site": "hq"
+          }
+        }
+      },
+      "siem": {
+        "hosts": {
+          "siem1": {
+            "ansible_host": "10.10.50.20",
+            "ansible_ssh_common_args": "-o ProxyJump=ops@192.168.100.11",
+            "network": "secops",
+            "site": "hq"
+          }
+        }
+      }
+    },
+    "vars": {
+      "ansible_user": "ops",
+      "asn": {
+        "branch": 65020,
+        "hq": 65010
+      },
+      "dns_server": "10.10.10.10",
+      "domain": "benteng.internal",
+      "networks": [
+        {
+          "cidr": "10.10.10.0/24",
+          "gateway": "10.10.10.1",
+          "iface": "vlan10",
+          "name": "mgmt",
+          "prefix": 24,
+          "site": "hq",
+          "vlan": 10
+        },
+        {
+          "cidr": "10.10.20.0/24",
+          "gateway": "10.10.20.1",
+          "iface": "vlan20",
+          "name": "app",
+          "prefix": 24,
+          "site": "hq",
+          "vlan": 20
+        },
+        {
+          "cidr": "10.10.30.0/24",
+          "gateway": "10.10.30.1",
+          "iface": "vlan30",
+          "name": "dmz",
+          "prefix": 24,
+          "site": "hq",
+          "vlan": 30
+        },
+        {
+          "cidr": "10.10.40.0/24",
+          "gateway": "10.10.40.1",
+          "iface": "vlan40",
+          "name": "data",
+          "prefix": 24,
+          "site": "hq",
+          "vlan": 40
+        },
+        {
+          "cidr": "10.10.50.0/24",
+          "gateway": "10.10.50.1",
+          "iface": "vlan50",
+          "name": "secops",
+          "prefix": 24,
+          "site": "hq",
+          "vlan": 50
+        },
+        {
+          "cidr": "10.10.60.0/24",
+          "gateway": "10.10.60.1",
+          "iface": "vlan60",
+          "name": "users",
+          "prefix": 24,
+          "site": "hq",
+          "vlan": 60
+        },
+        {
+          "cidr": "10.20.10.0/24",
+          "gateway": "10.20.10.1",
+          "iface": "lan0",
+          "name": "branch",
+          "prefix": 24,
+          "site": "branch",
+          "vlan": 110
+        }
+      ],
+      "profile": "full",
+      "tunnel_admin": "10.99.0.0/24",
+      "tunnel_s2s": "10.99.1.0/30",
+      "vips": {
+        "edge": "10.10.30.100",
+        "k8s_api": "10.10.20.100",
+        "wan": "192.168.100.10"
+      },
+      "wan_gateway": "192.168.100.1",
+      "wan_prefix": 24
+    }
+  }
+}

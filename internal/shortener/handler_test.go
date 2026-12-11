@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -146,5 +147,40 @@ func TestUIServed(t *testing.T) {
 		if r.StatusCode != http.StatusOK {
 			t.Errorf("%s: status=%d", p, r.StatusCode)
 		}
+	}
+}
+
+func TestTokenReadyAndMetrics(t *testing.T) {
+	s, ts := newTestServer(t)
+	s.Token = "secret"
+
+	for _, tc := range []struct {
+		auth string
+		want int
+	}{{"", 401}, {"Bearer wrong", 401}, {"secret", 401}, {"Bearer secret", 200}} {
+		req, _ := http.NewRequest(http.MethodGet, ts.URL+"/api/links", nil)
+		req.Header.Set("Authorization", tc.auth)
+		r, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		r.Body.Close()
+		if r.StatusCode != tc.want {
+			t.Errorf("auth %q: status=%d, want %d", tc.auth, r.StatusCode, tc.want)
+		}
+	}
+
+	// Redirects and probes stay public.
+	r, _ := http.Get(ts.URL + "/readyz")
+	r.Body.Close()
+	if r.StatusCode != http.StatusOK {
+		t.Fatalf("readyz status=%d", r.StatusCode)
+	}
+
+	rec := httptest.NewRecorder()
+	s.Metrics.ServeHTTP(rec, nil)
+	want := `klyro_http_requests_total{route="GET /api/links",code="401"} 3`
+	if !strings.Contains(rec.Body.String(), want) {
+		t.Fatalf("metrics missing %q:\n%s", want, rec.Body.String())
 	}
 }

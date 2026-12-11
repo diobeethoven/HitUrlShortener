@@ -1,0 +1,136 @@
+---
+- name: Install router packages
+  ansible.builtin.apt:
+    name: [nftables, keepalived, wireguard-tools, frr, suricata, suricata-update]
+    update_cache: true
+
+- name: Detect uplink and inside interfaces
+  ansible.builtin.set_fact:
+    wan_mac: "{{ ansible_facts[ansible_facts.default_ipv4.interface | replace('-', '_')].macaddress }}"
+    lan_mac: >-
+      {{ ansible_facts[(ansible_facts.interfaces
+         | select('match', '^(eth|ens|enp|trunk|lan)')
+         | reject('equalto', ansible_facts.default_ipv4.interface)
+         | sort | first)].macaddress }}
+
+- name: Stop cloud-init and netplan from managing the network
+  ansible.builtin.copy:
+    dest: /etc/cloud/cloud.cfg.d/99-benteng-network.cfg
+    mode: "0644"
+    content: "network: {config: disabled}\n"
+
+- name: Remove cloud-init netplan file
+  ansible.builtin.file: { path: /etc/netplan/50-cloud-init.yaml, state: absent }
+
+- name: Configure interfaces
+  ansible.builtin.template:
+    src: "{{ item.src }}"
+    dest: "/etc/systemd/network/{{ item.dest }}"
+    mode: "0644"
+  loop:
+    - { src: wan.link.j2, dest: 10-wan0.link }
+    - { src: lan.link.j2, dest: 10-lan.link }
+    - { src: wan.network.j2, dest: 20-wan0.network }
+    - { src: lan.network.j2, dest: 20-lan.network }
+  register: network_files
+
+- name: Configure VLAN interfaces
+  ansible.builtin.include_tasks: vlan.yml
+  loop: "{{ networks | selectattr('site', 'equalto', 'hq') }}"
+  loop_control: { loop_var: net }
+  when: site == 'hq'
+
+- name: Enable systemd-networkd
+  ansible.builtin.systemd_service: { name: systemd-networkd, enabled: true }
+
+- name: Include the new interface names in the initramfs
+  ansible.builtin.command: update-initramfs -u
+  when: network_files is changed
+
+- name: Reboot to apply interface names
+  ansible.builtin.reboot:
+  when: network_files is changed
+
+- name: Enable routing
+  ansible.posix.sysctl:
+    name: "{{ item.name }}"
+    value: "{{ item.value }}"
+    sysctl_file: /etc/sysctl.d/91-router.conf
+  loop:
+    - { name: net.ipv4.ip_forward, value: "1" }
+    - { name: net.ipv4.ip_nonlocal_bind, value: "1" }
+
+- name: Install the generated firewall
+  ansible.builtin.copy:
+    src: "{{ repo_root }}/generated/firewall/{{ site }}.nft"
+    dest: /etc/nftables.conf
+    mode: "0644"
+    validate: nft -c -f %s
+  notify: Reload nftables
+
+- name: Create WireGuard configuration
+  ansible.builtin.template:
+    src: "{{ item }}.conf.j2"
+    dest: "/etc/wireguard/{{ item }}.conf"
+    mode: "0600"
+  loop: "{{ ['wg-admin', 'wg-s2s'] if site == 'hq' else ['wg-s2s'] }}"
+  no_log: true
+  notify: Restart wireguard
+
+# On HQ the tunnels follow the VRRP master; the branch has a single gateway.
+- name: Start tunnel at boot on the branch
+  ansible.builtin.systemd_service: { name: wg-quick@wg-s2s, enabled: true, state: started }
+  when: site == 'branch'
+
+- name: Install VRRP notify script
+  ansible.builtin.copy:
+    dest: /usr/local/sbin/vrrp-notify
+    mode: "0755"
+    content: |
+      #!/bin/sh
+      # keepalived passes: GROUP <name> <state> <priority>
+      case "$3" in
+        MASTER) systemctl start wg-quick@wg-admin wg-quick@wg-s2s ;;
+        *)      systemctl stop wg-quick@wg-admin wg-quick@wg-s2s ;;
+      esac
+  when: site == 'hq'
+
+- name: Configure keepalived
+  ansible.builtin.template:
+    src: keepalived.conf.j2
+    dest: /etc/keepalived/keepalived.conf
+    mode: "0600"
+  when: site == 'hq'
+  notify: Restart keepalived
+
+- name: Enable BGP daemon
+  ansible.builtin.lineinfile:
+    path: /etc/frr/daemons
+    regexp: "^bgpd="
+    line: bgpd=yes
+  notify: Restart frr
+
+- name: Configure BGP
+  ansible.builtin.template:
+    src: frr.conf.j2
+    dest: /etc/frr/frr.conf
+    owner: frr
+    group: frr
+    mode: "0640"
+  notify: Restart frr
+
+- name: Point Suricata at the uplink
+  ansible.builtin.replace:
+    path: /etc/suricata/suricata.yaml
+    regexp: '^(af-packet:\n  - interface: ).*$'
+    replace: '\1wan0'
+  notify: Restart suricata
+
+- name: Download Suricata rules
+  ansible.builtin.command: suricata-update
+  args: { creates: /var/lib/suricata/rules/suricata.rules }
+  notify: Restart suricata
+
+- name: Enable services
+  ansible.builtin.systemd_service: { name: "{{ item }}", enabled: true, state: started }
+  loop: "{{ ['nftables', 'frr', 'suricata'] + (['keepalived'] if site == 'hq' else []) }}"

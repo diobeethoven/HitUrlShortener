@@ -1,0 +1,12 @@
+#!/bin/sh
+# Restore a snapshot (default: latest) into the klyro database. Run on the primary.
+set -eu
+curl -sf -o /dev/null http://{{ ansible_host }}:8008/primary || { echo "run this on the primary" >&2; exit 1; }
+export RESTIC_PASSWORD='{{ restic_password }}'
+export RESTIC_REPOSITORY='rest:http://backup:{{ backup_http_password }}@{{ hostvars[groups['infra'][0]].ansible_host }}:8000/klyro'
+tmp=$(mktemp /var/tmp/klyro.XXXXXX)
+trap 'rm -f "$tmp"' EXIT
+restic dump "${1:-latest}" klyro.dump > "$tmp"
+chown postgres "$tmp"
+runuser -u postgres -- pg_restore --clean --if-exists --single-transaction --dbname=klyro "$tmp"
+echo "restore finished"

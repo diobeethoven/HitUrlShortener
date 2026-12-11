@@ -1,0 +1,60 @@
+---
+# Order matters: routing first, then DNS, then everything that needs them.
+- name: Gateways
+  hosts: gateway
+  become: true
+  roles: [common, gateway]
+
+- name: DNS, time and backup server
+  hosts: infra
+  become: true
+  roles: [common, infra]
+
+- name: Remaining hosts
+  hosts: all:!gateway:!infra
+  become: true
+  roles: [common]
+
+- name: Database cluster
+  hosts: postgres
+  become: true
+  roles: [postgres]
+
+- name: Kubernetes control plane
+  hosts: k3s_server
+  become: true
+  serial: 1
+  roles: [k3s]
+
+- name: Kubernetes workers
+  hosts: k3s_agent
+  become: true
+  roles: [k3s]
+
+- name: Application secrets and GitOps
+  hosts: k3s_server[0]
+  become: true
+  roles: [gitops]
+
+- name: Load balancers
+  hosts: loadbalancer
+  become: true
+  roles: [loadbalancer]
+
+- name: Monitoring
+  hosts: monitoring
+  become: true
+  roles: [monitoring]
+
+- name: SIEM
+  hosts: siem
+  become: true
+  roles: [siem]
+
+- name: Wazuh agents
+  hosts: all:!siem
+  become: true
+  tasks:
+    - name: Enrol agent
+      ansible.builtin.include_role: { name: siem, tasks_from: agent }
+      when: groups['siem'] | default([]) | length > 0

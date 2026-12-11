@@ -1,0 +1,7 @@
+modules:
+  edge:
+    prober: http
+    timeout: 5s
+    http:
+      headers: { Host: go.benteng.internal }
+      tls_config: { insecure_skip_verify: true }

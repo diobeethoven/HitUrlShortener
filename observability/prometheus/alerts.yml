@@ -1,0 +1,58 @@
+groups:
+  - name: infrastructure
+    rules:
+      - alert: InstanceDown
+        expr: up == 0
+        for: 2m
+        labels: { severity: critical }
+        annotations: { summary: "{{ $labels.instance }} ({{ $labels.role }}) is not answering" }
+      - alert: DiskAlmostFull
+        expr: node_filesystem_avail_bytes{fstype!~"tmpfs|overlay"} / node_filesystem_size_bytes < 0.15
+        for: 10m
+        labels: { severity: warning }
+        annotations: { summary: "Less than 15% disk left on {{ $labels.instance }} {{ $labels.mountpoint }}" }
+      - alert: NoIngressBackend
+        expr: haproxy_backend_active_servers{proxy="ingress"} == 0
+        for: 1m
+        labels: { severity: critical }
+        annotations: { summary: "HAProxy has no healthy ingress backend" }
+      - alert: CertificateExpiringSoon
+        expr: probe_ssl_earliest_cert_expiry - time() < 14 * 86400
+        for: 1h
+        labels: { severity: warning }
+        annotations: { summary: "Certificate of {{ $labels.instance }} expires within 14 days" }
+  - name: database
+    rules:
+      - alert: PostgresPrimaryCount
+        expr: sum(patroni_primary) != 1
+        for: 1m
+        labels: { severity: critical }
+        annotations: { summary: "Expected exactly one PostgreSQL primary, found {{ $value }}" }
+      - alert: ReplicationLagging
+        expr: (scalar(max(patroni_xlog_location)) - patroni_xlog_replayed_location > 5e7) and patroni_replica == 1
+        for: 5m
+        labels: { severity: warning }
+        annotations: { summary: "{{ $labels.instance }} is more than 50 MB behind" }
+      - alert: BackupStale
+        expr: time() - max(benteng_backup_last_success_timestamp_seconds) > 1800
+        for: 5m
+        labels: { severity: critical }
+        annotations: { summary: "No successful database backup for 30 minutes" }
+  # SLO: 99.5% of requests succeed. Multi-window burn rate: page only when the
+  # budget burns 14.4x too fast over both a long and a short window.
+  - name: klyro-slo
+    rules:
+      - record: klyro:error_ratio:rate5m
+        expr: sum(rate(klyro_http_requests_total{code=~"5.."}[5m])) / sum(rate(klyro_http_requests_total[5m]))
+      - record: klyro:error_ratio:rate1h
+        expr: sum(rate(klyro_http_requests_total{code=~"5.."}[1h])) / sum(rate(klyro_http_requests_total[1h]))
+      - alert: ErrorBudgetBurn
+        expr: klyro:error_ratio:rate5m > 14.4 * 0.005 and klyro:error_ratio:rate1h > 14.4 * 0.005
+        for: 2m
+        labels: { severity: critical }
+        annotations: { summary: "Klyro error ratio is burning the 99.5% budget" }
+      - alert: RedirectLatencyHigh
+        expr: histogram_quantile(0.95, sum by (le) (rate(klyro_http_request_duration_seconds_bucket{route="GET /{code}"}[5m]))) > 0.2
+        for: 5m
+        labels: { severity: warning }
+        annotations: { summary: "p95 redirect latency above 200 ms" }

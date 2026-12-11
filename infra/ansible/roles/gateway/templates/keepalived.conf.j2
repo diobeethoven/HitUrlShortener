@@ -1,0 +1,47 @@
+global_defs {
+  router_id {{ inventory_hostname }}
+  enable_script_security
+  script_user root
+}
+
+vrrp_sync_group HQ {
+  group {
+{% for n in networks if n.site == 'hq' %}
+    VI_{{ n.vlan }}
+{% endfor %}
+    VI_WAN
+  }
+  notify /usr/local/sbin/vrrp-notify
+}
+{% for n in networks if n.site == 'hq' %}
+
+vrrp_instance VI_{{ n.vlan }} {
+  interface {{ n.iface }}
+  virtual_router_id {{ n.vlan }}
+  state BACKUP
+  priority {{ 200 - gateway_offset }}
+  advert_int 1
+  authentication {
+    auth_type PASS
+    auth_pass {{ vrrp_password }}
+  }
+  virtual_ipaddress {
+    {{ n.gateway }}/{{ n.prefix }}
+  }
+}
+{% endfor %}
+
+vrrp_instance VI_WAN {
+  interface wan0
+  virtual_router_id 5
+  state BACKUP
+  priority {{ 200 - gateway_offset }}
+  advert_int 1
+  authentication {
+    auth_type PASS
+    auth_pass {{ vrrp_password }}
+  }
+  virtual_ipaddress {
+    {{ vips.wan }}/{{ wan_prefix }}
+  }
+}

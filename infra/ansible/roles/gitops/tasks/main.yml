@@ -1,0 +1,28 @@
+---
+- name: Create application namespace and secret
+  ansible.builtin.command:
+    cmd: k3s kubectl apply -f -
+    stdin: "{{ lookup('ansible.builtin.template', 'secret.yaml.j2') }}"
+  register: secret
+  changed_when: "'unchanged' not in secret.stdout"
+  no_log: true
+
+- name: Create Argo CD namespace
+  ansible.builtin.command:
+    cmd: k3s kubectl create namespace argocd
+  register: ns
+  changed_when: ns.rc == 0
+  failed_when: ns.rc != 0 and 'AlreadyExists' not in ns.stderr
+
+- name: Install Argo CD
+  ansible.builtin.command:
+    cmd: >-
+      k3s kubectl apply -n argocd --server-side --force-conflicts
+      -f https://raw.githubusercontent.com/argoproj/argo-cd/{{ argocd_version }}/manifests/install.yaml
+  changed_when: false
+
+- name: Hand the cluster over to Git
+  ansible.builtin.command:
+    cmd: k3s kubectl apply -f -
+    stdin: "{{ lookup('ansible.builtin.file', repo_root ~ '/platform/argocd/root-' ~ profile ~ '.yaml') }}"
+  changed_when: false

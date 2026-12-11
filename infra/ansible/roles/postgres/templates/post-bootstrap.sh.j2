@@ -1,0 +1,7 @@
+#!/bin/sh
+# Runs once, on the first primary. $1 is a superuser connection string.
+set -eu
+psql "$1" -v ON_ERROR_STOP=1 <<'SQL'
+CREATE ROLE klyro LOGIN PASSWORD '{{ db_app_password }}';
+CREATE DATABASE klyro OWNER klyro;
+SQL

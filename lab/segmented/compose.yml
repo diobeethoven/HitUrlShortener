@@ -1,0 +1,146 @@
+# Benteng in containers, for machines too small for the VM lab. The gateway
+# loads generated/firewall/hq.nft unchanged; addresses match inventory/site.json.
+name: benteng-segmented
+x-route: &route
+  build: .
+  cap_add: [NET_ADMIN]
+  depends_on:
+    gateway: { condition: service_healthy }
+services:
+  gateway:
+    build: .
+    cap_add: [NET_ADMIN]
+    sysctls: { net.ipv4.ip_forward: "1" }
+    volumes: ["../../generated/firewall/hq.nft:/etc/benteng/hq.nft:ro"]
+    healthcheck: { test: ["CMD", "test", "-f", "/tmp/ready"], interval: 1s, retries: 30 }
+    networks:
+      wan: { ipv4_address: 192.168.100.10 }
+      dmz: { ipv4_address: 10.10.30.1 }
+      app: { ipv4_address: 10.10.20.1 }
+      data: { ipv4_address: 10.10.40.1 }
+      secops: { ipv4_address: 10.10.50.1 }
+      users: { ipv4_address: 10.10.60.1 }
+
+  # Stands for the internet side. It relays the browser's connection to the
+  # gateway's public address, so requests really enter through wan0.
+  internet:
+    image: haproxy:3.0-alpine
+    volumes: ["./internet.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro"]
+    ports: ["127.0.0.1:8090:8090"]
+    networks: { wan: { ipv4_address: 192.168.100.50 } }
+
+  edge:
+    image: haproxy:3.0-alpine
+    volumes: ["./haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro"]
+    sysctls: { net.ipv4.ip_unprivileged_port_start: "0" }
+    networks: { dmz: { ipv4_address: 10.10.30.100 } }
+
+  db:
+    image: postgres:17-alpine
+    environment: { POSTGRES_USER: klyro, POSTGRES_PASSWORD: lab-only }
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "klyro"]
+      interval: 2s
+      retries: 30
+    networks: { data: { ipv4_address: 10.10.40.11 } }
+
+  klyro1:
+    build: ../..
+    environment:
+      ADDR: ":30080"
+      METRICS_ADDR: ":30091"
+      DATABASE_URL: postgres://klyro:lab-only@10.10.40.11:5432/klyro?sslmode=disable
+      API_TOKEN: ${API_TOKEN:-lab-token}
+      BASE_URL: http://localhost:8090
+    depends_on:
+      db: { condition: service_healthy }
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    networks: { app: { ipv4_address: 10.10.20.11 } }
+
+  klyro2:
+    build: ../..
+    environment:
+      ADDR: ":30080"
+      METRICS_ADDR: ":30091"
+      DATABASE_URL: postgres://klyro:lab-only@10.10.40.11:5432/klyro?sslmode=disable
+      API_TOKEN: ${API_TOKEN:-lab-token}
+      BASE_URL: http://localhost:8090
+    depends_on:
+      db: { condition: service_healthy }
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    networks: { app: { ipv4_address: 10.10.20.12 } }
+
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ../../observability/prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
+    networks: { secops: { ipv4_address: 10.10.50.10 } }
+
+  # A workstation in the users VLAN, to try what is and is not reachable.
+  user:
+    build: .
+    command: sleep infinity
+    networks: { users: { ipv4_address: 10.10.60.50 } }
+
+  route-edge:
+    <<: *route
+    network_mode: "service:edge"
+    command: ip route replace default via 10.10.30.1
+
+  route-db:
+    <<: *route
+    network_mode: "service:db"
+    command: ip route replace default via 10.10.40.1
+
+  route-klyro1:
+    <<: *route
+    network_mode: "service:klyro1"
+    command: ip route replace default via 10.10.20.1
+
+  route-klyro2:
+    <<: *route
+    network_mode: "service:klyro2"
+    command: ip route replace default via 10.10.20.1
+
+  route-prometheus:
+    <<: *route
+    network_mode: "service:prometheus"
+    command: ip route replace default via 10.10.50.1
+
+  route-user:
+    <<: *route
+    network_mode: "service:user"
+    command: ip route replace default via 10.10.60.1
+
+  # Pretend the attacker knows the internal addresses and routes to them.
+  route-internet:
+    <<: *route
+    network_mode: "service:internet"
+    command: ip route add 10.10.0.0/16 via 192.168.100.10
+
+networks:
+  wan:
+    driver_opts: &no-nat
+      # Only the gateway may translate addresses.
+      com.docker.network.bridge.enable_ip_masquerade: "false"
+    ipam: { config: [{ subnet: 192.168.100.0/24, gateway: 192.168.100.1 }] }
+  dmz:
+    driver_opts: *no-nat
+    ipam: { config: [{ subnet: 10.10.30.0/24, gateway: 10.10.30.254 }] }
+  app:
+    driver_opts: *no-nat
+    ipam: { config: [{ subnet: 10.10.20.0/24, gateway: 10.10.20.254 }] }
+  data:
+    driver_opts: *no-nat
+    ipam: { config: [{ subnet: 10.10.40.0/24, gateway: 10.10.40.254 }] }
+  secops:
+    driver_opts: *no-nat
+    ipam: { config: [{ subnet: 10.10.50.0/24, gateway: 10.10.50.254 }] }
+  users:
+    driver_opts: *no-nat
+    ipam: { config: [{ subnet: 10.10.60.0/24, gateway: 10.10.60.254 }] }

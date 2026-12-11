@@ -1,0 +1,40 @@
+{% set base = tunnel_s2s | regex_replace('\.0/.*$', '') %}
+{% set peer_site = 'branch' if site == 'hq' else 'hq' %}
+{% set local_nets = (networks | selectattr('site', 'equalto', site) | map(attribute='cidr') | list) + ([tunnel_admin] if site == 'hq' else []) %}
+{% set remote_nets = (networks | selectattr('site', 'equalto', peer_site) | map(attribute='cidr') | list) + ([tunnel_admin] if site == 'branch' else []) %}
+frr defaults traditional
+hostname {{ inventory_hostname }}
+!
+{% for p in local_nets %}
+ip prefix-list ADVERTISE seq {{ loop.index * 5 }} permit {{ p }}
+{% endfor %}
+{% for p in remote_nets %}
+ip prefix-list ACCEPT seq {{ loop.index * 5 }} permit {{ p }}
+{% endfor %}
+!
+route-map OUT permit 10
+ match ip address prefix-list ADVERTISE
+route-map IN permit 10
+ match ip address prefix-list ACCEPT
+!
+{% if site == 'branch' %}
+! Traffic the gateway itself sends to HQ must use its LAN address, because the
+! HQ firewall does not accept the tunnel address as a source.
+route-map SOURCE permit 10
+ set src {{ (networks | selectattr('site', 'equalto', 'branch') | first).gateway }}
+ip protocol bgp route-map SOURCE
+!
+{% endif %}
+router bgp {{ asn[site] }}
+ bgp router-id {{ base }}.{{ 1 if site == 'hq' else 2 }}
+ no bgp network import-check
+ neighbor {{ base }}.{{ 2 if site == 'hq' else 1 }} remote-as {{ asn[peer_site] }}
+ !
+ address-family ipv4 unicast
+{% for p in local_nets %}
+  network {{ p }}
+{% endfor %}
+  neighbor {{ base }}.{{ 2 if site == 'hq' else 1 }} route-map IN in
+  neighbor {{ base }}.{{ 2 if site == 'hq' else 1 }} route-map OUT out
+ exit-address-family
+!

@@ -1,0 +1,72 @@
+---
+- name: Install PostgreSQL, Patroni, etcd and restic
+  ansible.builtin.apt:
+    name: [postgresql, patroni, etcd-server, etcd-client, python3-etcd, restic]
+    update_cache: true
+
+- name: Find the PostgreSQL major version
+  ansible.builtin.find: { paths: /usr/lib/postgresql, file_type: directory }
+  register: pg_dirs
+
+- name: Remember the version
+  ansible.builtin.set_fact:
+    pg_version: "{{ pg_dirs.files | map(attribute='path') | map('basename') | sort | last }}"
+
+- name: Disable the package-managed cluster (Patroni owns PostgreSQL)
+  ansible.builtin.systemd_service: { name: "postgresql@{{ pg_version }}-main", enabled: false, state: stopped }
+
+- name: Configure etcd
+  ansible.builtin.template: { src: etcd.j2, dest: /etc/default/etcd, mode: "0644" }
+  register: etcd_conf
+
+# --no-block: a new etcd member waits for its peers before reporting ready.
+- name: Restart etcd
+  ansible.builtin.systemd_service: { name: etcd, enabled: true, state: restarted, no_block: true }
+  when: etcd_conf is changed
+
+- name: Install bootstrap script
+  ansible.builtin.template: { src: post-bootstrap.sh.j2, dest: /usr/local/bin/benteng-post-bootstrap, owner: postgres, mode: "0700" }
+  no_log: true
+
+- name: Configure Patroni
+  ansible.builtin.template: { src: patroni.yml.j2, dest: /etc/patroni/config.yml, owner: postgres, mode: "0600" }
+  no_log: true
+  register: patroni_conf
+
+- name: Start Patroni
+  ansible.builtin.systemd_service:
+    name: patroni
+    enabled: true
+    state: "{{ 'restarted' if patroni_conf is changed else 'started' }}"
+
+- name: Install backup and restore scripts
+  ansible.builtin.template: { src: "{{ item }}.j2", dest: "/usr/local/bin/{{ item }}", mode: "0700" }
+  loop: [benteng-backup, benteng-restore]
+  no_log: true
+
+- name: Schedule backups every 15 minutes (RPO target)
+  ansible.builtin.copy:
+    dest: "/etc/systemd/system/{{ item.name }}"
+    mode: "0644"
+    content: "{{ item.content }}"
+  loop:
+    - name: benteng-backup.service
+      content: |
+        [Unit]
+        Description=Benteng database backup
+        [Service]
+        Type=oneshot
+        ExecStart=/usr/local/bin/benteng-backup
+    - name: benteng-backup.timer
+      content: |
+        [Unit]
+        Description=Run the database backup every 15 minutes
+        [Timer]
+        OnCalendar=*:0/15
+        Persistent=true
+        [Install]
+        WantedBy=timers.target
+  loop_control: { label: "{{ item.name }}" }
+
+- name: Enable the backup timer
+  ansible.builtin.systemd_service: { name: benteng-backup.timer, enabled: true, state: started, daemon_reload: true }

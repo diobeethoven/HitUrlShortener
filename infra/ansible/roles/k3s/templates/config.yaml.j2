@@ -1,0 +1,15 @@
+token: "{{ k3s_token }}"
+node-ip: {{ ansible_host }}
+{% if inventory_hostname == groups['k3s_server'][0] %}
+cluster-init: true
+{% else %}
+server: https://{{ hostvars[groups['k3s_server'][0]].ansible_host }}:6443
+{% endif %}
+{% if 'k3s_server' in group_names %}
+tls-san:
+  - {{ vips.k8s_api }}
+  - k8s.{{ domain }}
+disable:
+  - servicelb
+secrets-encryption: true
+{% endif %}

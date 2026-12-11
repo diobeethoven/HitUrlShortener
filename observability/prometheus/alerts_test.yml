@@ -1,0 +1,26 @@
+rule_files: [alerts.yml]
+evaluation_interval: 1m
+tests:
+  - interval: 1m
+    input_series:
+      - { series: 'up{instance="db1",role="node"}', values: "0x10" }
+      - { series: 'klyro_http_requests_total{route="GET /{code}",code="302"}', values: "0+90x70" }
+      - { series: 'klyro_http_requests_total{route="GET /{code}",code="500"}', values: "0+10x70" }
+      - { series: 'patroni_primary{instance="db1"}', values: "1x70" }
+      - { series: 'patroni_primary{instance="db2"}', values: "1x70" }
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: InstanceDown
+        exp_alerts:
+          - exp_labels: { severity: critical, instance: db1, role: node }
+            exp_annotations: { summary: "db1 (node) is not answering" }
+      - eval_time: 65m
+        alertname: ErrorBudgetBurn
+        exp_alerts:
+          - exp_labels: { severity: critical }
+            exp_annotations: { summary: "Klyro error ratio is burning the 99.5% budget" }
+      - eval_time: 5m
+        alertname: PostgresPrimaryCount
+        exp_alerts:
+          - exp_labels: { severity: critical }
+            exp_annotations: { summary: "Expected exactly one PostgreSQL primary, found 2" }

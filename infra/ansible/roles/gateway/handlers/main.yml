@@ -1,0 +1,11 @@
+---
+- name: Reload nftables
+  ansible.builtin.systemd_service: { name: nftables, state: reloaded }
+- name: Restart wireguard
+  ansible.builtin.shell: systemctl try-restart 'wg-quick@*'
+- name: Restart keepalived
+  ansible.builtin.systemd_service: { name: keepalived, state: restarted }
+- name: Restart frr
+  ansible.builtin.systemd_service: { name: frr, state: restarted }
+- name: Restart suricata
+  ansible.builtin.systemd_service: { name: suricata, state: restarted }

@@ -1,0 +1,16 @@
+#!/bin/sh
+# Dump the database to the restic server. Only the current primary does it.
+set -eu
+curl -sf -o /dev/null http://{{ ansible_host }}:8008/primary || exit 0
+export RESTIC_PASSWORD='{{ restic_password }}'
+export RESTIC_REPOSITORY='rest:http://backup:{{ backup_http_password }}@{{ hostvars[groups['infra'][0]].ansible_host }}:8000/klyro'
+restic snapshots >/dev/null 2>&1 || restic init
+tmp=$(mktemp /var/tmp/klyro.XXXXXX)
+trap 'rm -f "$tmp"' EXIT
+# Dump to a file first so a failed dump is never stored as a good backup.
+runuser -u postgres -- pg_dump --format=custom klyro > "$tmp"
+restic backup --stdin --stdin-filename klyro.dump --host klyro < "$tmp"
+
+# Expose the time of the last good backup so Prometheus can alert on it.
+echo "benteng_backup_last_success_timestamp_seconds $(date +%s)" \
+  > /var/lib/prometheus/node-exporter/benteng_backup.prom

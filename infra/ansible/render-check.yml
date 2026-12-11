@@ -1,0 +1,32 @@
+---
+# Renders every template locally with example secrets, so mistakes surface
+# without any VM. Used by scripts/validate.sh.
+- name: Render templates
+  hosts: all
+  gather_facts: false
+  connection: local
+  vars_files: [group_vars/all/vault.example.yml]
+  vars:
+    out: "/tmp/render/{{ inventory_hostname }}"
+    wan_mac: "02:00:00:00:00:01"
+    lan_mac: "02:00:00:00:00:02"
+    pg_version: "17"
+    site: "{{ hostvars[inventory_hostname].site | default('hq') }}"
+    templates:
+      gateway: [gateway/templates/wan.network.j2, gateway/templates/lan.network.j2, gateway/templates/wg-s2s.conf.j2, gateway/templates/frr.conf.j2]
+      hq_gateway: [gateway/templates/wg-admin.conf.j2, gateway/templates/keepalived.conf.j2]
+      loadbalancer: [loadbalancer/templates/haproxy.cfg.j2, loadbalancer/templates/keepalived.conf.j2]
+      postgres: [postgres/templates/etcd.j2, postgres/templates/patroni.yml.j2, postgres/templates/post-bootstrap.sh.j2, postgres/templates/benteng-backup.j2, postgres/templates/benteng-restore.j2]
+      k3s_server: [k3s/templates/config.yaml.j2, k3s/templates/kube-vip.yaml.j2, gitops/templates/secret.yaml.j2]
+      k3s_agent: [k3s/templates/config.yaml.j2]
+  tasks:
+    - name: Output directory
+      ansible.builtin.file: { path: "{{ out }}", state: directory, mode: "0700" }
+    - name: Render
+      ansible.builtin.template:
+        src: "{{ playbook_dir }}/roles/{{ item }}"
+        dest: "{{ out }}/{{ item | basename | regex_replace('\\.j2$', '') }}"
+        mode: "0600"
+      loop: >-
+        {{ (group_names | map('extract', templates) | select('defined') | flatten)
+           + (templates.hq_gateway if 'gateway' in group_names and site == 'hq' else []) }}
