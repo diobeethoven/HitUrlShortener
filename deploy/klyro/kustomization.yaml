@@ -4,4 +4,4 @@ namespace: klyro
 resources: [daemonset.yaml, service.yaml, ingress.yaml, networkpolicy.yaml]
 images:
   - name: ghcr.io/diobeethoven/hiturlshortener
-    newTag: v2.0.0
+    newTag: v2.0.1
