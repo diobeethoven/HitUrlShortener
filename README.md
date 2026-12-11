@@ -186,7 +186,7 @@ go version     # should print go1.25 or newer
 **2. Get the code**
 
 ```powershell
-git clone https://github.com/diobeethoven/urlshortener.git klyro
+git clone https://github.com/diobeethoven/HitUrlShortener.git klyro
 cd klyro
 ```
 
@@ -251,7 +251,7 @@ Alternatives: `sudo snap install go --classic` (Ubuntu), `sudo pacman -S go` (Ar
 **2. Get the code**
 
 ```bash
-git clone https://github.com/diobeethoven/urlshortener.git klyro
+git clone https://github.com/diobeethoven/HitUrlShortener.git klyro
 cd klyro
 ```
 

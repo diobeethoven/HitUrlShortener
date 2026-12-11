@@ -8,11 +8,11 @@ spec:
     - name: cosign-keyless
       match: { any: [{ resources: { kinds: [Pod], namespaces: [klyro] } }] }
       verifyImages:
-        - imageReferences: ["ghcr.io/diobeethoven/urlshortener*"]
+        - imageReferences: ["ghcr.io/diobeethoven/hiturlshortener*"]
           failureAction: Enforce
           attestors:
             - entries:
                 - keyless:
                     issuer: https://token.actions.githubusercontent.com
-                    subject: "https://github.com/diobeethoven/urlshortener/.github/workflows/release.yml@refs/tags/v*"
+                    subject: "https://github.com/diobeethoven/HitUrlShortener/.github/workflows/release.yml@refs/tags/v*"
                     rekor: { url: "https://rekor.sigstore.dev" }

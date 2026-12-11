@@ -4,7 +4,7 @@ metadata: { name: klyro, namespace: argocd }
 spec:
   project: default
   source:
-    repoURL: https://github.com/diobeethoven/urlshortener.git
+    repoURL: https://github.com/diobeethoven/HitUrlShortener.git
     targetRevision: main
     path: deploy/klyro
   destination: { server: "https://kubernetes.default.svc" }
@@ -18,7 +18,7 @@ metadata: { name: policies, namespace: argocd }
 spec:
   project: default
   source:
-    repoURL: https://github.com/diobeethoven/urlshortener.git
+    repoURL: https://github.com/diobeethoven/HitUrlShortener.git
     targetRevision: main
     path: platform/policies
   destination: { server: "https://kubernetes.default.svc" }

@@ -24,15 +24,15 @@ jobs:
         with:
           context: .
           push: true
-          tags: ghcr.io/${{ github.repository }}:${{ github.ref_name }}
+          tags: ghcr.io/diobeethoven/hiturlshortener:${{ github.ref_name }}
       - uses: aquasecurity/trivy-action@0.33.1
         with:
-          image-ref: ghcr.io/${{ github.repository }}@${{ steps.build.outputs.digest }}
+          image-ref: ghcr.io/diobeethoven/hiturlshortener@${{ steps.build.outputs.digest }}
           severity: HIGH,CRITICAL
           ignore-unfixed: true
           exit-code: "1"
       # Signed only after the scan passes; Kyverno refuses unsigned images.
       - uses: sigstore/cosign-installer@v3
-      - run: cosign sign --yes "ghcr.io/${GITHUB_REPOSITORY}@${DIGEST}"
+      - run: cosign sign --yes "ghcr.io/diobeethoven/hiturlshortener@${DIGEST}"
         env:
           DIGEST: ${{ steps.build.outputs.digest }}

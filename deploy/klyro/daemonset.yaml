@@ -20,7 +20,7 @@ spec:
         seccompProfile: { type: RuntimeDefault }
       containers:
         - name: klyro
-          image: ghcr.io/diobeethoven/urlshortener
+          image: ghcr.io/diobeethoven/hiturlshortener
           env:
             - { name: BASE_URL, value: "https://go.benteng.internal" }
             - { name: METRICS_ADDR, value: ":9091" }
